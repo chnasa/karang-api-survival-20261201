@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KARANG API — survive 3 nights</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #14100c; color: #e8e0d0;
+    font-family: system-ui, sans-serif; }
+  #wrap { width: 1280px; margin: 0 auto; padding: 12px; }
+  canvas { display: block; width: 1280px; height: 720px; background: #1d4e68;
+    border: 2px solid #5a4a3a; }
+  p { font-size: 13px; line-height: 1.5; margin: 8px 0 0; }
+  b { color: #ffd27d; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="1280" height="720"></canvas>
+  <p><b>KARANG API</b> — terdampar di pulau vulkanik. Kumpulkan kayu, batu dan beri;
+  buat alat dan api; bangun markas sebelum malam. Bertahan 3 malam + 12 kontrak = menang.</p>
+  <p>WASD/panah gerak · E kumpul · Spasi serang · 1–4 hotbar · Q ganti alat ·
+  B bangun · C craft · T tidur dekat api · F makan · M bisu · P jeda · R coba lagi.</p>
+</div>
+<script type="module">
+  import { startBrowserGame } from './src/main.js';
+  startBrowserGame(document.getElementById('game'));
+</script>
+</body>
+</html>
