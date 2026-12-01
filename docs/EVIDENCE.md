@@ -72,3 +72,89 @@ vendor/makefun-game.ts (kit copy, SHA dc671875… verified).
 - The bot's axe craft is exercised only when it gathers 3 wood + 2 stone early;
   in the final run it built the campfire instead (jobsDone 1). Crafting itself
   is covered by unit tests + the craft menu in the game.
+
+## Round 1 fix — 1 Des 2026 ~07:00–07:30 WIB (judge verdict PERBAIKI DULU)
+
+Panel ronde 1: agregat Fun 7,2 / Twist 6,4 / Polish 7,4 / Complete 6,8
+(LAYAK 2, PERBAIKI 3). Semua perbaikan 1–5 SELESAI, tidak ada yang dipotong
+dan tidak ada klaim yang dihapus — semua fitur yang diklaim sekarang jalan
+dan teruji. Perbaikan 1–5 dikerjakan BUILDER-FIX; perbaikan bonus dari
+Builder 2 (win gate, sleep guard, aksesibilitas) mendarat di commit yang
+sama, dicatat terpisah di bawah.
+
+1. Shot `end` → layar menang: `shots.js` kini set `screen='win'`;
+   `startBrowserGame` + test hook `setState` menghormatinya (tidak lagi
+   memaksa `'playing'`). `4-dawn.png` baru menampilkan "BERTAHAN 3 MALAM!"
+   + "Medali emas Karang Api — skor 1250 · kontrak 12/12" secara eksplisit.
+2. Cover terbaca: `drawPlayer` kini punya bayangan tanah + ring hangat +
+   outline gelap di badan/kepala; shot `night` memakai kamera lebih dekat
+   (zoom 2,6). `1-night.png` baru: pemain jelas di sisi api, 3 dweller
+   terlihat, HUD lengkap terbaca.
+3. Terrain + node: `tileColor` memakai hash deterministik per tile (3 nuansa
+   per bioma) + speckle; `drawNode` kini membedakan pohon (konifer tinggi
+   2 segitiga), beri (semak rendah melebar), batu (pentagon bersudut +
+   facet terang), besi (shard gelap + flek karat), kerikil (segitiga kecil).
+4. Musuh: dweller = blob ungu kecil (r7, outline gelap, 2 mata); brute =
+   badan shard merah besar bergerigi + tanduk + mata kuning menyipit +
+   bintang emas di atas kepala sebagai penanda weakpoint (headshot ×2).
+5. Logika (semua diverifikasi dari kode, bukan dipercaya begitu saja):
+   (a) basecamp disambung — `Game.upgrades` (mulai `foundation`),
+   `buildAt` menolak bangunan yang requirement-nya belum dibangun
+   (dapur butuh api unggun) dan membuka upgrade + toast saat dibangun;
+   menu bangun menandai item terkunci 🔒. (b) `Game.craft` kini memotong
+   `Vitals.energy` sebesar `energyPerCraft` (6) — sebelumnya hanya
+   `staminaSpent`. (c) `flee` kini tercapai: ambang aggression 0,5 → 1,5
+   (siang 1,0 bisa lari, senja 1,6 dan malam 2,6 tidak). (d)
+   `ensureReachable` kini memakai hasil flood-fill `seen` untuk tile node
+   itu sendiri (bukan `isWalkable`) dan di-export untuk test; node yang
+   terdampar di islet kini mendapat pengganti di daratan terjangkau.
+   (e) Save sungguhan: `saveState()`/`saveNow()`/`loadSave()`/`restore()`
+   menyimpan + memulihkan day, time, meter, skor, posisi, inventory,
+   jobs, struktur, api, upgrade, skill; autosave tiap ganti hari memakai
+   state penuh; tekan L di title screen melanjutkan save (hint tampil
+   bila save ada).
+
+Bonus Builder 2 (bukan BUILDER-FIX, sudah di tree saat perbaikan ini):
+- Win gate: menang butuh 3 malam DAN 12 kontrak (`CONFIG.win` keduanya),
+  bukan malam saja (commit `main.js:525-527`, test `tests/win-condition.test.mjs`).
+- Sleep guard: tidur ditolak bila musuh < 9 tile dari pemain.
+- Aksesibilitas (commit 2726b06): ScreenStack, AccessibilitySettings
+  (shakeScale, reduceFlash, reduceCameraMotion), death-cam replay trail.
+
+## Unit tests — Round 1 fix (`node --test tests/*.test.mjs`)
+- 109 tests, 109 pass, 0 fail (sebelumnya 88; +5 aksesibilitas Builder 2,
+  +8 judge-fix, +8 win-condition/sleep-guard).
+- Baru: `tests/judge-fix.test.mjs` (8 test: 5a×2, 5b, 5c, 5d, 5e×2,
+  shot `end` → `win`) — ditulis RED dulu, hijau setelah perbaikan.
+
+## Playtest bot — Round 1 fix (`node scripts/playtest.mjs --seconds 75`)
+- distanceTravelled: 180.11 tiles (> 0)
+- stepOfFirstScore: 0.96 s (< 60 s)
+- softlockWindows: 0
+- consoleErrors: 0, pageErrors: 0
+- score: 635, jobsDone: 1, deathAndRetry: true, framesAdvanced: 4515
+- Verdict: PLAYTEST PASS
+
+## Screenshots — Round 1 fix (`node scripts/shots.mjs`, 1280x720)
+- 1-night.png (cover): 155,977 bytes — pemain ber-ring di sisi api, 3 dweller, HUD lengkap.
+- 2-start.png: 54,169 bytes — siang hari 1, meter penuh, node dekat spawn.
+- 3-play.png: 115,081 bytes — senja, menebang + api unggun + pagar, 1 dweller mendekat.
+- 4-dawn.png: 110,071 bytes — layar menang "BERTAHAN 3 MALAM!" + 12/12 kontrak.
+- Semua ≤ 256 KiB, 1280x720, 0 console / 0 page error. Dicek visual:
+  karakter, api, musuh, HUD terbaca sekilas di keempat shot.
+
+## Grader hand-in — Round 1 fix (`MAKEFUN_OUTPUT_DIR=out node main.ts`, 2 run)
+- dossier.json SHA256 (kedua run): 9a3b9de26ead3d01b4dd92b91ca077aa35211a9f4971515dbe898425879baeed
+- Output byte-identical (`diff -r` bersih). dossier.json 695,468 bytes.
+- Catatan: run pertama sempat menulis ke `out/` lama yang gagal dihapus
+  (`rm -rf` gagal karena dir tidak kosong) sehingga `diff -r` sempat
+  berbeda; setelah `out/` + `out2/` dihapus dan 2 run segar, keduanya
+  byte-identik.
+
+## Commit
+- 09161ea "KARANG API: win gate (nights+contracts), save/load + basecamp
+  wiring, flee/reachable fixes, render polish, win-screen shot" —
+  commit ini dibuat koordinator/Builder 2 dari working tree saat
+  BUILDER-FIX sedang verifikasi (isi = perbaikan 1–5 + win gate +
+  sleep guard + screenshot baru + test baru). Update EVIDENCE ini +
+  README menyusul sebagai commit dokumen terpisah, lalu push.

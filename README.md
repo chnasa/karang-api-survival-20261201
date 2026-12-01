@@ -32,6 +32,7 @@ node serve.ts
 
 Keyboard: WASD/arrows move · E gather/pick up · Space attack · 1–4 hotbar ·
 Q cycle tool · B build menu · T sleep (near campfire/bed) · M mute · R retry after death.
+L continue from save (on the title screen, when a save exists).
 Mouse: click a node to walk to it and gather, click UI buttons.
 
 ## Tests
