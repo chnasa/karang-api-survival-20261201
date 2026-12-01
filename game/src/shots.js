@@ -49,6 +49,9 @@ export function applyShot(game, name) {
     game.score = 120;
     finishJobs(game, ['first-fire']);
     game.enemies.push(makeDweller(game, 7, -2));
+    // A brute beside the dweller: the two kinds read side by side —
+    // small spiked purple blob vs big horned crimson shard + gold star.
+    game.enemies.push(makeBrute(game, 9, 2));
   } else if (name === 'night') {
     // Night of day 2, the cover: the camp under attack by 3 dwellers,
     // campfire + torches burning, HP down, hunger low, a full pack.
@@ -82,7 +85,9 @@ export function applyShot(game, name) {
     finishJobs(game, ['first-fire', 'first-meal', 'first-roof', 'first-torch', 'well']);
     game.enemies.push(makeDweller(game, -4, -3));
     game.enemies.push(makeDweller(game, -5, 2));
-    game.enemies.push(makeDweller(game, 6, 4));
+    // Night 2's wave brings a brute (spawnWave: night >= 2) — the big
+    // horned shard + gold star anchors the cover's threat.
+    game.enemies.push(makeBrute(game, 6, 4));
     for (const e of game.enemies) e.state = 'chase';
   } else if (name === 'end') {
     // Dawn of day 3: the full camp — watchtower, garden, storehouse —
@@ -126,4 +131,9 @@ export function applyShot(game, name) {
 // A dweller standing at a tile offset from the player.
 function makeDweller(game, dx, dy) {
   return new Enemy({ x: game.player.x + dx, y: game.player.y + dy, kind: 'dweller' });
+}
+
+// A brute standing at a tile offset from the player.
+function makeBrute(game, dx, dy) {
+  return new Enemy({ x: game.player.x + dx, y: game.player.y + dy, kind: 'brute' });
 }

@@ -204,14 +204,16 @@ function drawEnemy(ctx, e, time) {
   const px = e.x * TP;
   const py = e.y * TP;
   const big = e.kind === 'brute';
-  const r = big ? 11 : 7;
+  const r = big ? 12 : 8;
   // Ground shadow: separates the creature from nodes and terrain.
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
   ctx.beginPath(); ctx.ellipse(px, py + r - 1, r + 2, 3, 0, 0, Math.PI * 2); ctx.fill();
   if (big) {
     // BRUTE: big jagged crimson shard-body with horns — nothing like
     // the small round dweller. Gold star above the head marks the
-    // weakpoint (headshots deal x2).
+    // weakpoint (headshots deal x2). A lava crack across the chest
+    // ties it to the volcano, and a dark rim + glowing eyes keep the
+    // silhouette readable even in the night dark.
     ctx.fillStyle = '#c22e5a';
     ctx.beginPath();
     ctx.moveTo(px, py - r - 2);
@@ -224,26 +226,43 @@ function drawEnemy(ctx, e, time) {
     ctx.lineTo(px - 7, py - r + 3);
     ctx.closePath(); ctx.fill();
     ctx.strokeStyle = '#5a0e22';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 3;
     ctx.stroke();
-    ctx.fillStyle = '#e8e0d0';
-    ctx.beginPath(); ctx.moveTo(px - 8, py - 6); ctx.lineTo(px - 12, py - 12); ctx.lineTo(px - 4, py - 8); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(px + 8, py - 6); ctx.lineTo(px + 12, py - 12); ctx.lineTo(px + 4, py - 8); ctx.closePath(); ctx.fill();
-    // Angry yellow slit eyes.
-    ctx.strokeStyle = '#ffe27d';
+    // Lava crack down the chest.
+    ctx.strokeStyle = '#ff9a2e';
     ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(px - 6, py - 4); ctx.lineTo(px - 1, py - 2); ctx.moveTo(px + 6, py - 4); ctx.lineTo(px + 1, py - 2); ctx.stroke();
-    // Gold weakpoint star above the head.
+    ctx.beginPath(); ctx.moveTo(px - 2, py + 1); ctx.lineTo(px + 2, py + 4); ctx.lineTo(px - 1, py + 7); ctx.stroke();
+    ctx.fillStyle = '#e8e0d0';
+    ctx.beginPath(); ctx.moveTo(px - 8, py - 6); ctx.lineTo(px - 13, py - 14); ctx.lineTo(px - 4, py - 8); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(px + 8, py - 6); ctx.lineTo(px + 13, py - 14); ctx.lineTo(px + 4, py - 8); ctx.closePath(); ctx.fill();
+    // Angry glowing eyes: yellow discs behind the slit strokes.
     ctx.fillStyle = '#ffe27d';
+    ctx.beginPath(); ctx.arc(px - 4, py - 3, 2.5, 0, Math.PI * 2); ctx.arc(px + 4, py - 3, 2.5, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#5a0e22';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(px - 6, py - 4); ctx.lineTo(px - 2, py - 2); ctx.moveTo(px + 6, py - 4); ctx.lineTo(px + 2, py - 2); ctx.stroke();
+    // Gold weakpoint star above the head, bigger and rimmed.
     const sx = px;
-    const sy = py - r - 8;
+    const sy = py - r - 9;
+    ctx.strokeStyle = '#7a5a2a';
+    ctx.lineWidth = 1.5;
+    ctx.fillStyle = '#ffe27d';
     ctx.beginPath();
-    ctx.moveTo(sx, sy - 4); ctx.lineTo(sx + 1.5, sy - 1.5); ctx.lineTo(sx + 4, sy); ctx.lineTo(sx + 1.5, sy + 1.5);
-    ctx.lineTo(sx, sy + 4); ctx.lineTo(sx - 1.5, sy + 1.5); ctx.lineTo(sx - 4, sy); ctx.lineTo(sx - 1.5, sy - 1.5);
-    ctx.closePath(); ctx.fill();
+    ctx.moveTo(sx, sy - 5); ctx.lineTo(sx + 2, sy - 2); ctx.lineTo(sx + 5, sy); ctx.lineTo(sx + 2, sy + 2);
+    ctx.lineTo(sx, sy + 5); ctx.lineTo(sx - 2, sy + 2); ctx.lineTo(sx - 5, sy); ctx.lineTo(sx - 2, sy - 2);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
   } else {
-    // DWELLER: small round purple blob with a dark outline and two
-    // pale eyes — half the brute's size, no horns, no star.
+    // DWELLER: small round purple blob with dorsal spikes, a dark
+    // outline, a jagged mouth and two big glowing eyes — half the
+    // brute's size, no horns, no star. The spikes + aura ring keep
+    // the silhouette readable at a glance instead of a plain blob.
+    ctx.fillStyle = 'rgba(138,92,246,0.30)';
+    ctx.beginPath(); ctx.arc(px, py, r + 4, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#5a2ea8';
+    ctx.beginPath();
+    ctx.moveTo(px - 6, py - r + 2); ctx.lineTo(px - 4, py - r - 4); ctx.lineTo(px - 1, py - r + 1);
+    ctx.lineTo(px + 1, py - r - 5); ctx.lineTo(px + 4, py - r + 1); ctx.lineTo(px + 6, py - r - 3); ctx.lineTo(px + 7, py - r + 3);
+    ctx.closePath(); ctx.fill();
     ctx.fillStyle = e.def.color;
     ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = '#2e1a4e';
@@ -251,9 +270,13 @@ function drawEnemy(ctx, e, time) {
     ctx.stroke();
     ctx.fillStyle = '#fff';
     const look = Math.sin(time * 3 + e.x) * 1;
-    ctx.beginPath(); ctx.arc(px - 3, py - 2 + look * 0.3, 2, 0, Math.PI * 2); ctx.arc(px + 3, py - 2 + look * 0.3, 2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(px - 3, py - 2 + look * 0.3, 2.5, 0, Math.PI * 2); ctx.arc(px + 3, py - 2 + look * 0.3, 2.5, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#e84a3a';
-    ctx.beginPath(); ctx.arc(px - 3, py - 2, 1, 0, Math.PI * 2); ctx.arc(px + 3, py - 2, 1, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(px - 3, py - 2, 1.5, 0, Math.PI * 2); ctx.arc(px + 3, py - 2, 1.5, 0, Math.PI * 2); ctx.fill();
+    // Jagged little mouth.
+    ctx.strokeStyle = '#2e1a4e';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(px - 3, py + 3); ctx.lineTo(px - 1, py + 5); ctx.lineTo(px + 1, py + 3); ctx.lineTo(px + 3, py + 5); ctx.stroke();
   }
   if (e.hp < e.def.hp) {
     ctx.fillStyle = '#1c1410'; ctx.fillRect(px - 9, py - r - 6, 18, 3);
@@ -309,9 +332,15 @@ function bar(ctx, x, y, w, h, value, color, label) {
   ctx.fillRect(x, y, w, h);
   ctx.fillStyle = color;
   ctx.fillRect(x, y, w * Math.max(0, Math.min(1, value / 100)), h);
-  ctx.fillStyle = '#fff';
+  // Dark outline under the white label: the fill is yellow/green, so
+  // plain white text on top of it (e.g. "Lapar 30" on a yellow bar)
+  // reads poorly. The outline keeps it legible on fill and on track.
+  ctx.strokeStyle = '#1c1410';
+  ctx.lineWidth = 3;
   ctx.font = 'bold 11px sans-serif';
   ctx.textAlign = 'left';
+  ctx.strokeText(`${label} ${Math.round(value)}`, x + 4, y + h - 4);
+  ctx.fillStyle = '#fff';
   ctx.fillText(`${label} ${Math.round(value)}`, x + 4, y + h - 4);
 }
 
@@ -343,6 +372,29 @@ export function renderGame(ctx, game) {
         const sx = x * TP + 3 + Math.floor(hv * 40) % 9;
         const sy = y * TP + 3 + Math.floor(hv * 90) % 9;
         ctx.fillRect(sx, sy, 2, 2);
+      }
+      // Coral in the shallows: pink branching fans on water tiles next
+      // to sand — the "karang" of Karang Api, visible in every beach
+      // shot. Deterministic (hash2 + neighbour tiles), no rng.
+      const tile = game.world.tiles[y * game.world.w + x];
+      if (tile === TILE.WATER && hv < 0.18) {
+        const sandNext = (x > 0 && game.world.tiles[y * game.world.w + x - 1] === TILE.SAND)
+          || (x + 1 < game.world.w && game.world.tiles[y * game.world.w + x + 1] === TILE.SAND)
+          || (y > 0 && game.world.tiles[(y - 1) * game.world.w + x] === TILE.SAND)
+          || (y + 1 < game.world.h && game.world.tiles[(y + 1) * game.world.w + x] === TILE.SAND);
+        if (sandNext) {
+          const bx = x * TP + 4 + (Math.floor(hv * 40) % 8);
+          const by = y * TP + 10;
+          ctx.strokeStyle = '#f07a8a';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(bx, by); ctx.lineTo(bx - 2, by - 6);
+          ctx.moveTo(bx, by); ctx.lineTo(bx + 1, by - 8);
+          ctx.moveTo(bx, by); ctx.lineTo(bx + 3, by - 5);
+          ctx.stroke();
+          ctx.fillStyle = '#e84a6a';
+          ctx.fillRect(bx - 3, by - 7, 2, 2); ctx.fillRect(bx, by - 9, 2, 2); ctx.fillRect(bx + 2, by - 6, 2, 2);
+        }
       }
     }
   }
@@ -381,6 +433,24 @@ export function renderGame(ctx, game) {
     for (const st of game.structures) {
       if (st.kind === 'torch') glow((st.x + 0.5) * TP, (st.y + 0.5) * TP, 70, 'rgba(255,170,60,0.4)');
     }
+    // The volcano's crater lake glows at night, so the island's heart
+    // reads as lava even under the dark overlay.
+    glow((game.world.crater.x + 0.5) * TP, (game.world.crater.y + 0.5) * TP, 200, 'rgba(232,93,38,0.5)');
+    // Distant volcano glow: when the crater is off-screen, its light
+    // still bleeds in from the screen edge in the crater's direction —
+    // the "Api" of Karang Api on the horizon of every night shot.
+    const cgx = (game.world.crater.x + 0.5) * TP;
+    const cgy = (game.world.crater.y + 0.5) * TP;
+    let vgx = (cgx - cam.x) * cam.zoom + W / 2;
+    let vgy = (cgy - cam.y) * cam.zoom + H / 2;
+    const m = 80;
+    vgx = Math.max(-m, Math.min(W + m, vgx));
+    vgy = Math.max(-m, Math.min(H + m, vgy));
+    const vg = ctx.createRadialGradient(vgx, vgy, 4, vgx, vgy, 420);
+    vg.addColorStop(0, 'rgba(232,93,38,0.38)');
+    vg.addColorStop(1, 'rgba(232,93,38,0)');
+    ctx.fillStyle = vg;
+    ctx.fillRect(vgx - 420, vgy - 420, 840, 840);
     glow(game.player.x * TP, game.player.y * TP, 90, 'rgba(255,220,150,0.28)');
     ctx.globalCompositeOperation = 'source-over';
   }
