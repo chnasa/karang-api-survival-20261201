@@ -13,6 +13,7 @@ export class Camera {
     this.rate = 6;
     this.deadzone = 32;
     this.lookAhead = 0.8;
+    this.motionScale = 1; // accessibility: 0 kills look-ahead and zoom punch
     this.bounds = null; // { w, h } world pixels
   }
   setBounds(w, h) {
@@ -32,12 +33,12 @@ export class Camera {
     this.y = Math.max(hh, Math.min(this.bounds.h - hh, this.y));
   }
   punch(amount) {
-    this.zoom = Math.min(this.baseZoom + 0.15, this.zoom + amount);
+    this.zoom = Math.min(this.baseZoom + 0.15, this.zoom + amount * this.motionScale);
   }
   update(dt, target) {
     // target: { x, y, vx, vy } in world pixels.
-    const wantX = target.x + target.vx * this.lookAhead;
-    const wantY = target.y + target.vy * this.lookAhead;
+    const wantX = target.x + target.vx * this.lookAhead * this.motionScale;
+    const wantY = target.y + target.vy * this.lookAhead * this.motionScale;
     const dx = wantX - this.x;
     const dy = wantY - this.y;
     const dist = Math.hypot(dx, dy);

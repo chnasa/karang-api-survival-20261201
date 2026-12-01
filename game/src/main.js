@@ -15,6 +15,7 @@ import { JobBoard } from './jobs.js';
 import { Trauma, HitStop, TweenManager, ParticlePool, Sfx } from './feel.js';
 import { Camera } from './camera.js';
 import { DeathCam, deathAdvice } from './deathcam.js';
+import { AccessibilitySettings } from './hud.js';
 import { serializeSave } from './save.js';
 import { renderGame } from './render.js';
 import { applyShot } from './shots.js';
@@ -55,6 +56,8 @@ export class Game {
     this.camera.zoom = 2;
     this.camera.snap(this.player.x * TILE_PX, this.player.y * TILE_PX);
     this.deathcam = new DeathCam();
+    this.settings = new AccessibilitySettings();
+    this.settings.applyTo(this.trauma, this.camera);
     this.sfx = new Sfx(this.rng);
     this.screen = 'title';
     this.nightsSurvived = 0;
@@ -453,6 +456,12 @@ export function startBrowserGame(canvas) {
     seed: (s) => { game.seed = s; game.retry(); },
     setState: (name) => { applyShot(game, name); game.screen = 'playing'; game.frozen = true; },
     game: () => game,
+    setAccessibility: (patch) => {
+      if (patch.shakeScale !== undefined) game.settings.setShake(patch.shakeScale);
+      if (patch.reduceCameraMotion !== undefined) game.settings.reduceCameraMotion = !!patch.reduceCameraMotion;
+      if (patch.reduceFlash !== undefined) game.settings.reduceFlash = !!patch.reduceFlash;
+      game.settings.applyTo(game.trauma, game.camera);
+    },
     findPath: (sx, sy, tx, ty) => findPath(game.world, sx, sy, tx, ty),
   };
   let last = performance.now();

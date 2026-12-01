@@ -4,6 +4,7 @@
 import { CONFIG } from './config.js';
 import { TILE } from './world.js';
 import { meterColor, jobLines, buildMenuItems } from './hud.js';
+import { replayTrail } from './deathcam.js';
 import { STRUCTURES } from './gather.js';
 import { RECIPES } from './crafting.js';
 import { JOBS } from './jobs.js';
@@ -235,7 +236,7 @@ export function renderGame(ctx, game) {
   const cam = game.camera;
   const light = game.clock.lightLevel();
   const trauma = game.trauma.value;
-  const s = trauma * trauma;
+  const s = trauma * trauma * (game.trauma.shakeScale ?? 1);
   const shX = 12 * s * Math.sin(game.time * 330 + 1.7);
   const shY = 8 * s * Math.sin(game.time * 437 + 2.3);
   ctx.clearRect(0, 0, W, H);
@@ -469,6 +470,36 @@ function drawHud(ctx, game) {
     ctx.fillStyle = '#e8e0d0';
     ctx.font = '14px sans-serif';
     ctx.fillText(`Skor ${game.score} · Kontrak ${game.jobs.count()}/12 · Malam bertahan ${game.nightsSurvived}`, W / 2, 390);
+    // Death-cam replay: the last 5 seconds as a trail of dots, so the
+    // player can see where the fatal mistake happened.
+    const trail = replayTrail(game.deathcam.replay(), 24);
+    if (trail.length > 1) {
+      const xs = trail.map((p) => p.x);
+      const ys = trail.map((p) => p.y);
+      const minX = Math.min(...xs);
+      const maxX = Math.max(...xs);
+      const minY = Math.min(...ys);
+      const maxY = Math.max(...ys);
+      const px0 = W / 2 - 150;
+      const py0 = 410;
+      const pw = 300;
+      const ph = 90;
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      ctx.fillRect(px0 - 10, py0 - 24, pw + 20, ph + 34);
+      ctx.fillStyle = '#ffd27d';
+      ctx.font = 'bold 13px sans-serif';
+      ctx.fillText('Jejak 5 detik terakhir — titik merah = tempat kamu mati', W / 2, py0 - 8);
+      const spanX = Math.max(1, maxX - minX);
+      const spanY = Math.max(1, maxY - minY);
+      trail.forEach((p, i) => {
+        const dx = px0 + ((p.x - minX) / spanX) * pw;
+        const dy = py0 + ((p.y - minY) / spanY) * ph;
+        ctx.fillStyle = i === trail.length - 1 ? '#e84a3a' : `rgba(255,210,125,${0.35 + (0.65 * i) / trail.length})`;
+        ctx.beginPath();
+        ctx.arc(dx, dy, i === trail.length - 1 ? 6 : 3, 0, Math.PI * 2);
+        ctx.fill();
+      });
+    }
     ctx.textAlign = 'left';
   } else if (game.screen === 'win') {
     ctx.fillStyle = 'rgba(8,20,10,0.78)';

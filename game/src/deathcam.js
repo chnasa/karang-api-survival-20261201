@@ -33,3 +33,15 @@ export class DeathCam {
     return this.frames.length;
   }
 }
+
+// Downsample the replay to at most maxPoints dots for the death screen:
+// evenly spaced, in time order, always ending on the death position.
+export function replayTrail(frames, maxPoints = 24) {
+  if (!frames || frames.length === 0) return [];
+  const pts = frames.map((f) => ({ t: f.t, x: f.x, y: f.y }));
+  if (pts.length <= maxPoints) return pts;
+  const step = (pts.length - 1) / (maxPoints - 1);
+  const out = [];
+  for (let i = 0; i < maxPoints; i++) out.push(pts[Math.round(i * step)]);
+  return out;
+}

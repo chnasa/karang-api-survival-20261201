@@ -55,3 +55,11 @@ test('feel: particle pool reuses slots instead of growing', () => {
   pool.update(5);
   assert.equal(pool.alive(), 0, 'dead particles free their slots');
 });
+
+test('feel: shakeScale 0 silences shake without touching trauma', () => {
+  const t = new Trauma();
+  t.add(0.8);
+  t.shakeScale = 0;
+  assert.deepEqual(t.offset(0.016), { x: 0, y: 0, rot: 0 });
+  assert.ok(t.value > 0, 'trauma itself still decays normally');
+});

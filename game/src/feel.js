@@ -21,6 +21,7 @@ export class Trauma {
     this.maxOffsetX = 12;
     this.maxOffsetY = 8;
     this.maxRoll = 0.08;
+    this.shakeScale = 1; // accessibility: 0 silences the shake, 1 is full
   }
   add(amount) {
     this.value = Math.min(1, this.value + amount);
@@ -28,8 +29,8 @@ export class Trauma {
   offset(dt) {
     this.time += dt * 30;
     this.value = Math.max(0, this.value - this.decay * dt);
-    if (this.value <= 0) return { x: 0, y: 0, rot: 0 };
-    const s = this.value * this.value;
+    if (this.value <= 0 || this.shakeScale <= 0) return { x: 0, y: 0, rot: 0 };
+    const s = this.value * this.value * this.shakeScale;
     return {
       x: this.maxOffsetX * s * shakeAxis(1.7, this.time),
       y: this.maxOffsetY * s * shakeAxis(2.3, this.time),

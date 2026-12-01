@@ -37,3 +37,10 @@ test('camera: clamps to the world so it never shows outside the map', () => {
   cam.snap(-500, -500);
   assert.ok(cam.x >= 0 && cam.y >= 0, 'camera must not go negative past the world edge');
 });
+
+test('camera: motionScale 0 disables zoom punch', () => {
+  const cam = new Camera(800, 450);
+  cam.motionScale = 0;
+  cam.punch(0.08);
+  assert.equal(cam.zoom, 1, 'no zoom punch when camera motion is reduced');
+});

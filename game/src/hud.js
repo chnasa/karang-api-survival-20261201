@@ -31,3 +31,39 @@ export function buildMenuItems(inv) {
 export function itemName(id) {
   return ITEMS[id]?.name ?? id;
 }
+
+// Screens are a stack (title, playing, pause, build, craft, settings,
+// dead, win): push opens one on top, pop returns to the one below.
+// The base screen can never be popped away.
+export class ScreenStack {
+  constructor(base = 'title') {
+    this.screens = [base];
+  }
+  push(name) {
+    this.screens.push(name);
+  }
+  pop() {
+    if (this.screens.length <= 1) return null;
+    return this.screens.pop();
+  }
+  current() {
+    return this.screens[this.screens.length - 1];
+  }
+}
+
+// Accessibility settings (skill game-feel-juice): shake defaults to 70%,
+// big flashes are replaced by a static tint, camera motion can be cut.
+export class AccessibilitySettings {
+  constructor() {
+    this.shakeScale = 0.7;
+    this.reduceFlash = true;
+    this.reduceCameraMotion = false;
+  }
+  setShake(v) {
+    this.shakeScale = Math.max(0, Math.min(1, v));
+  }
+  applyTo(trauma, camera) {
+    if (trauma) trauma.shakeScale = this.shakeScale;
+    if (camera) camera.motionScale = this.reduceCameraMotion ? 0 : 1;
+  }
+}
