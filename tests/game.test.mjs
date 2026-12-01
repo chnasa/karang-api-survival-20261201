@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game } from '../game/src/main.js';
 import { Input } from '../game/src/input.js';
+import { JOBS } from '../game/src/jobs.js';
 
 function playingGame() {
   const g = new Game({ seed: 1 });
@@ -97,6 +98,10 @@ test('game: buildInFront finds a valid tile when the front tile is water', () =>
 
 test('game: surviving 3 nights wins', () => {
   const g = playingGame();
+  // Win requires BOTH 3 nights AND 12 contracts (CONFIG.win): complete
+  // all contracts first — the old version of this test encoded the bug
+  // (win from nights alone) fixed in main.js:525-527.
+  for (const j of JOBS) g.jobs.done.set(j.id, 'gold');
   g.nightsSurvived = 3;
   g.update(1 / 60, new Input());
   assert.equal(g.screen, 'win');

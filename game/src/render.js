@@ -14,38 +14,72 @@ const C = CONFIG.colors;
 const W = 1280;
 const H = 720;
 
+// Deterministic per-tile hash (no rng in render): drives shade picks
+// and speckles so the ground reads as terrain, not flat colour blocks.
+function hash2(x, y) {
+  let h = (x * 73856093) ^ (y * 19349663);
+  h = (h ^ (h >> 13)) * 1274126177;
+  return ((h ^ (h >> 16)) >>> 0) / 4294967295;
+}
+
 function tileColor(world, x, y, time) {
   const t = world.tiles[y * world.w + x];
+  const v = hash2(x, y);
   if (t === TILE.WATER) return (x * 7 + y * 13) % 7 === 0 ? C.deepWater : C.water;
-  if (t === TILE.SAND) return C.sand;
-  if (t === TILE.GRASS) return C.grass;
-  if (t === TILE.FOREST) return C.forest;
+  if (t === TILE.SAND) return ['#d9b380', '#d2a976', '#e0ba8a'][Math.floor(v * 3)];
+  if (t === TILE.GRASS) return ['#5d8a4a', '#547f43', '#648f50'][Math.floor(v * 3)];
+  if (t === TILE.FOREST) return ['#3d6b34', '#35602e', '#447638'][Math.floor(v * 3)];
   const dx = x - world.crater.x;
   const dy = y - world.crater.y;
   if (dx * dx + dy * dy < 12) return ['#e85d26', '#d14a1e', '#f07a2e'][(x + y) % 3];
-  return C.rock;
+  return ['#6e6258', '#655950', '#776a5e'][Math.floor(v * 3)];
 }
 
 function drawNode(ctx, node, time) {
   const px = node.x * TP;
   const py = node.y * TP;
   if (node.kind === 'tree') {
+    // Tall conifer: trunk + two stacked triangles, light tip — reads
+    // as a tree from above, not a bush.
     ctx.fillStyle = '#6b4423';
-    ctx.fillRect(px + 6, py + 8, 4, 8);
+    ctx.fillRect(px + 7, py + 10, 3, 6);
     ctx.fillStyle = '#2f6b2f';
-    ctx.beginPath(); ctx.arc(px + 8, py + 6, 7, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(px + 8, py + 1); ctx.lineTo(px + 2, py + 9); ctx.lineTo(px + 14, py + 9); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#3f8a3f';
-    ctx.beginPath(); ctx.arc(px + 5, py + 4, 4, 0, Math.PI * 2); ctx.fill();
-  } else if (node.kind === 'rock' || node.kind === 'iron') {
-    ctx.fillStyle = node.kind === 'iron' ? '#4a4a55' : '#8a8a8a';
-    ctx.beginPath(); ctx.arc(px + 8, py + 9, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(px + 8, py - 2); ctx.lineTo(px + 4, py + 5); ctx.lineTo(px + 12, py + 5); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#6fbf5a';
+    ctx.beginPath(); ctx.moveTo(px + 8, py - 2); ctx.lineTo(px + 6, py + 2); ctx.lineTo(px + 10, py + 2); ctx.closePath(); ctx.fill();
+  } else if (node.kind === 'rock') {
+    // Angular boulder: irregular pentagon, light facet, dark base.
+    ctx.fillStyle = '#8a8a8a';
+    ctx.beginPath(); ctx.moveTo(px + 3, py + 13); ctx.lineTo(px + 2, py + 7); ctx.lineTo(px + 6, py + 3); ctx.lineTo(px + 12, py + 4); ctx.lineTo(px + 14, py + 10); ctx.lineTo(px + 11, py + 14); ctx.closePath(); ctx.fill();
     ctx.fillStyle = '#c9c9c9';
-    ctx.fillRect(px + 5, py + 5, 3, 3);
+    ctx.beginPath(); ctx.moveTo(px + 6, py + 3); ctx.lineTo(px + 12, py + 4); ctx.lineTo(px + 9, py + 9); ctx.lineTo(px + 5, py + 8); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#5a5a5a';
+    ctx.fillRect(px + 3, py + 13, 9, 2);
+  } else if (node.kind === 'iron') {
+    // Dark slate shard with rust flecks — clearly not plain rock.
+    ctx.fillStyle = '#4a4a55';
+    ctx.beginPath(); ctx.moveTo(px + 4, py + 14); ctx.lineTo(px + 2, py + 6); ctx.lineTo(px + 8, py + 2); ctx.lineTo(px + 13, py + 6); ctx.lineTo(px + 12, py + 14); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#c96a2e';
+    ctx.fillRect(px + 5, py + 6, 2, 2); ctx.fillRect(px + 9, py + 9, 2, 2);
+    ctx.fillStyle = '#7a7a8a';
+    ctx.beginPath(); ctx.moveTo(px + 8, py + 2); ctx.lineTo(px + 13, py + 6); ctx.lineTo(px + 9, py + 8); ctx.closePath(); ctx.fill();
   } else if (node.kind === 'berry') {
+    // Low wide bush: three flattened circles, red berries on top —
+    // squat where the tree is tall.
     ctx.fillStyle = '#2f6b2f';
-    ctx.beginPath(); ctx.arc(px + 8, py + 10, 6, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(px + 4, py + 11, 4, 0, Math.PI * 2); ctx.arc(px + 12, py + 11, 4, 0, Math.PI * 2); ctx.arc(px + 8, py + 8, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#3f8a3f';
+    ctx.beginPath(); ctx.arc(px + 8, py + 8, 3, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#e84a6a';
     ctx.fillRect(px + 4, py + 6, 2, 2); ctx.fillRect(px + 10, py + 8, 2, 2); ctx.fillRect(px + 7, py + 4, 2, 2);
+  } else if (node.kind === 'pebble') {
+    // Small grey shard, flat on the ground.
+    ctx.fillStyle = '#9a9a9a';
+    ctx.beginPath(); ctx.moveTo(px + 4, py + 12); ctx.lineTo(px + 7, py + 7); ctx.lineTo(px + 12, py + 12); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#c9c9c9';
+    ctx.fillRect(px + 6, py + 9, 2, 2);
   } else { // driftwood
     ctx.fillStyle = '#8a6b45';
     ctx.fillRect(px + 2, py + 8, 12, 4);
@@ -170,21 +204,57 @@ function drawEnemy(ctx, e, time) {
   const px = e.x * TP;
   const py = e.y * TP;
   const big = e.kind === 'brute';
-  const r = big ? 11 : 8;
-  ctx.fillStyle = e.def.color;
-  ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+  const r = big ? 11 : 7;
+  // Ground shadow: separates the creature from nodes and terrain.
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath(); ctx.ellipse(px, py + r - 1, r + 2, 3, 0, 0, Math.PI * 2); ctx.fill();
   if (big) {
+    // BRUTE: big jagged crimson shard-body with horns — nothing like
+    // the small round dweller. Gold star above the head marks the
+    // weakpoint (headshots deal x2).
+    ctx.fillStyle = '#c22e5a';
+    ctx.beginPath();
+    ctx.moveTo(px, py - r - 2);
+    ctx.lineTo(px + 7, py - r + 3);
+    ctx.lineTo(px + r + 1, py - 2);
+    ctx.lineTo(px + 8, py + r - 2);
+    ctx.lineTo(px, py + r);
+    ctx.lineTo(px - 8, py + r - 2);
+    ctx.lineTo(px - r - 1, py - 2);
+    ctx.lineTo(px - 7, py - r + 3);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = '#5a0e22';
+    ctx.lineWidth = 2;
+    ctx.stroke();
     ctx.fillStyle = '#e8e0d0';
     ctx.beginPath(); ctx.moveTo(px - 8, py - 6); ctx.lineTo(px - 12, py - 12); ctx.lineTo(px - 4, py - 8); ctx.closePath(); ctx.fill();
     ctx.beginPath(); ctx.moveTo(px + 8, py - 6); ctx.lineTo(px + 12, py - 12); ctx.lineTo(px + 4, py - 8); ctx.closePath(); ctx.fill();
+    // Angry yellow slit eyes.
+    ctx.strokeStyle = '#ffe27d';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(px - 6, py - 4); ctx.lineTo(px - 1, py - 2); ctx.moveTo(px + 6, py - 4); ctx.lineTo(px + 1, py - 2); ctx.stroke();
+    // Gold weakpoint star above the head.
     ctx.fillStyle = '#ffe27d';
-    ctx.fillRect(px - 3, py - r - 3, 6, 3); // head weakpoint marker
+    const sx = px;
+    const sy = py - r - 8;
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - 4); ctx.lineTo(sx + 1.5, sy - 1.5); ctx.lineTo(sx + 4, sy); ctx.lineTo(sx + 1.5, sy + 1.5);
+    ctx.lineTo(sx, sy + 4); ctx.lineTo(sx - 1.5, sy + 1.5); ctx.lineTo(sx - 4, sy); ctx.lineTo(sx - 1.5, sy - 1.5);
+    ctx.closePath(); ctx.fill();
+  } else {
+    // DWELLER: small round purple blob with a dark outline and two
+    // pale eyes — half the brute's size, no horns, no star.
+    ctx.fillStyle = e.def.color;
+    ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#2e1a4e';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = '#fff';
+    const look = Math.sin(time * 3 + e.x) * 1;
+    ctx.beginPath(); ctx.arc(px - 3, py - 2 + look * 0.3, 2, 0, Math.PI * 2); ctx.arc(px + 3, py - 2 + look * 0.3, 2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#e84a3a';
+    ctx.beginPath(); ctx.arc(px - 3, py - 2, 1, 0, Math.PI * 2); ctx.arc(px + 3, py - 2, 1, 0, Math.PI * 2); ctx.fill();
   }
-  ctx.fillStyle = '#fff';
-  const look = Math.sin(time * 3 + e.x) * 1;
-  ctx.beginPath(); ctx.arc(px - 3, py - 2 + look * 0.3, 2, 0, Math.PI * 2); ctx.arc(px + 3, py - 2 + look * 0.3, 2, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = '#e84a3a';
-  ctx.beginPath(); ctx.arc(px - 3, py - 2, 1, 0, Math.PI * 2); ctx.arc(px + 3, py - 2, 1, 0, Math.PI * 2); ctx.fill();
   if (e.hp < e.def.hp) {
     ctx.fillStyle = '#1c1410'; ctx.fillRect(px - 9, py - r - 6, 18, 3);
     ctx.fillStyle = '#e84a3a'; ctx.fillRect(px - 9, py - r - 6, 18 * (e.hp / e.def.hp), 3);
@@ -195,14 +265,27 @@ function drawPlayer(ctx, game) {
   const p = game.player;
   const px = p.x * TP;
   const py = p.y * TP;
+  // Ground shadow + a faint warm ring: the player must stay readable
+  // against the campfire glow at night, not melt into it.
+  ctx.fillStyle = 'rgba(0,0,0,0.4)';
+  ctx.beginPath(); ctx.ellipse(px, py + 8, 9, 3, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,220,150,0.5)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(px, py, 11, 0, Math.PI * 2); ctx.stroke();
   const squash = p.moving ? 1 + Math.sin(game.time * 14) * 0.06 : 1;
   ctx.save();
   ctx.translate(px, py);
   ctx.scale(1 / Math.sqrt(squash), squash);
   ctx.fillStyle = '#7a4a2a';
   ctx.beginPath(); ctx.arc(0, 2, 7, 0, Math.PI * 2); ctx.fill(); // body
+  ctx.strokeStyle = '#1c1410';
+  ctx.lineWidth = 2;
+  ctx.stroke();
   ctx.fillStyle = C.player;
   ctx.beginPath(); ctx.arc(0, -3, 6, 0, Math.PI * 2); ctx.fill(); // head
+  ctx.strokeStyle = '#1c1410';
+  ctx.lineWidth = 2;
+  ctx.stroke();
   ctx.fillStyle = '#1c1410';
   ctx.fillRect(p.facing * 2 - 1, -5, 2, 2); // eye
   ctx.fillStyle = '#e8b23a';
@@ -252,6 +335,15 @@ export function renderGame(ctx, game) {
     for (let x = x0; x <= x1; x++) {
       ctx.fillStyle = tileColor(game.world, x, y, game.time);
       ctx.fillRect(x * TP, y * TP, TP, TP);
+      // Speckles: a deterministic darker/lighter fleck on some tiles,
+      // so the ground has texture at a glance.
+      const hv = hash2(x, y);
+      if (hv < 0.3) {
+        ctx.fillStyle = hv < 0.15 ? 'rgba(0,0,0,0.18)' : 'rgba(255,255,255,0.10)';
+        const sx = x * TP + 3 + Math.floor(hv * 40) % 9;
+        const sy = y * TP + 3 + Math.floor(hv * 90) % 9;
+        ctx.fillRect(sx, sy, 2, 2);
+      }
     }
   }
   for (const node of game.world.nodes) {
@@ -397,7 +489,7 @@ function drawHud(ctx, game) {
   });
   // Build menu.
   if (game.buildMode) {
-    const items = buildMenuItems(game.inv);
+    const items = buildMenuItems(game.inv, game.upgrades);
     ctx.fillStyle = 'rgba(20,14,10,0.88)';
     ctx.fillRect(10, 110, 250, 20 + items.length * 18 + 6);
     ctx.fillStyle = '#ffd27d';
@@ -405,9 +497,9 @@ function drawHud(ctx, game) {
     ctx.fillText('BANGUN (Enter = pasang di depanmu)', 18, 128);
     ctx.font = '12px sans-serif';
     items.forEach((it, i) => {
-      ctx.fillStyle = game.buildSelected === it.id ? '#ffd27d' : it.affordable ? '#e8e0d0' : '#8a7a6a';
+      ctx.fillStyle = it.locked ? '#6a5a4a' : game.buildSelected === it.id ? '#ffd27d' : it.affordable ? '#e8e0d0' : '#8a7a6a';
       const cost = Object.entries(it.cost).map(([k, n]) => `${n} ${names[k] ?? k}`).join(' + ');
-      ctx.fillText(`${it.name} — ${cost}`, 18, 146 + i * 18);
+      ctx.fillText(`${it.locked ? '🔒 ' : ''}${it.name} — ${cost}`, 18, 146 + i * 18);
     });
   }
   // Craft menu.
@@ -448,6 +540,11 @@ function drawHud(ctx, game) {
     ctx.fillStyle = '#ffd27d';
     ctx.font = 'bold 20px sans-serif';
     ctx.fillText('Tekan ENTER untuk mulai', W / 2, 380);
+    if (game.hasSave) {
+      ctx.fillStyle = '#7ec850';
+      ctx.font = 'bold 16px sans-serif';
+      ctx.fillText('Tekan L untuk lanjutkan save terakhir', W / 2, 408);
+    }
     ctx.fillStyle = '#e8e0d0';
     ctx.font = '14px sans-serif';
     ctx.fillText('WASD gerak · E kumpul · Spasi serang · B bangun · C craft · T tidur dekat api', W / 2, 420);

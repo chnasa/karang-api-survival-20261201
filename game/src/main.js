@@ -16,7 +16,8 @@ import { Trauma, HitStop, TweenManager, ParticlePool, Sfx } from './feel.js';
 import { Camera } from './camera.js';
 import { DeathCam, deathAdvice } from './deathcam.js';
 import { AccessibilitySettings } from './hud.js';
-import { serializeSave } from './save.js';
+import { serializeSave, parseSave } from './save.js';
+import { UPGRADES, canUnlock, unlock } from './basecamp.js';
 import { renderGame } from './render.js';
 import { applyShot } from './shots.js';
 import { Input } from './input.js';
@@ -36,6 +37,8 @@ export class Game {
     this.vitals = new Vitals();
     this.inv = new Inventory();
     this.crafting = new Crafting();
+    this.upgrades = new Set(['foundation']); // basecamp graph: the camp starts founded
+    this.hasSave = false; // set by the browser bootstrap when a save exists
     this.jobs = new JobBoard();
     this.fire = new Campfire();
     this.fireTile = null;
@@ -100,6 +103,97 @@ export class Game {
       crafted: this.craftedCount,
       nights: this.nightsSurvived,
     };
+  }
+  // ---- save / load ---------------------------------------------------
+  // The save carries the whole run (not just day/hp/seed), so loading
+  // it really restores the run: meters, score, position, inventory,
+  // jobs, structures, fire and upgrades.
+  saveState() {
+    return {
+      day: this.clock.day,
+      time: this.clock.time,
+      hp: this.vitals.hp,
+      hunger: this.vitals.hunger,
+      energy: this.vitals.energy,
+      vitamin: this.vitals.vitamin,
+      seed: this.seed,
+      score: this.score,
+      nights: this.nightsSurvived,
+      player: { x: this.player.x, y: this.player.y },
+      inventory: {
+        slots: this.inv.slots.map((s) => (s ? { id: s.id, count: s.count } : null)),
+        hotbar: [...this.inv.hotbar],
+        selected: this.inv.selected,
+      },
+      jobs: [...this.jobs.done.entries()],
+      structures: this.structures.map((s) => ({ ...s })),
+      fireTile: this.fireTile ? { ...this.fireTile } : null,
+      fire: { lit: this.fire.lit, fuel: this.fire.fuel },
+      upgrades: [...this.upgrades],
+      skills: { ...this.crafting.skills },
+      craftedCount: { ...this.craftedCount },
+      gathered: { ...this.gathered },
+    };
+  }
+  saveNow(store) {
+    const target = store ?? (typeof localStorage !== 'undefined' ? localStorage : null);
+    if (!target) return false;
+    try {
+      serializeSave(target, this.saveState());
+      return true;
+    } catch {
+      return false; // save is best-effort; the game stays playable
+    }
+  }
+  loadSave(store) {
+    const target = store ?? (typeof localStorage !== 'undefined' ? localStorage : null);
+    if (!target) return { ok: false, reason: 'tidak ada penyimpanan' };
+    const res = parseSave(target);
+    if (!res.ok) return res;
+    this.restore(res.state);
+    return { ok: true };
+  }
+  restore(state) {
+    if (!state || typeof state !== 'object') return;
+    // A save from another seed rebuilds that world first.
+    if (state.seed !== undefined && state.seed !== this.seed) {
+      this.seed = state.seed;
+      this.init();
+    }
+    this.clock.day = state.day ?? 1;
+    this.clock.time = state.time ?? 0;
+    this.vitals.hp = state.hp ?? 100;
+    this.vitals.hunger = state.hunger ?? 100;
+    this.vitals.energy = state.energy ?? 100;
+    this.vitals.vitamin = state.vitamin ?? 80;
+    this.score = state.score ?? 0;
+    this.nightsSurvived = state.nights ?? 0;
+    if (state.player) {
+      this.player.x = state.player.x ?? this.player.x;
+      this.player.y = state.player.y ?? this.player.y;
+    }
+    if (state.inventory) {
+      const slots = state.inventory.slots ?? [];
+      this.inv.slots = Array.from({ length: 12 }, (_, i) => {
+        const s = slots[i];
+        return s ? { id: s.id, count: s.count } : null;
+      });
+      this.inv.hotbar = Array.from({ length: 4 }, (_, i) => state.inventory.hotbar?.[i] ?? null);
+      this.inv.selected = state.inventory.selected ?? 0;
+    }
+    this.jobs.done = new Map(state.jobs ?? []);
+    this.structures = (state.structures ?? []).map((s) => ({ ...s }));
+    this.fireTile = state.fireTile ? { ...state.fireTile } : null;
+    if (state.fire) {
+      this.fire.lit = !!state.fire.lit;
+      this.fire.fuel = state.fire.fuel ?? 0;
+    }
+    this.upgrades = new Set(state.upgrades ?? ['foundation']);
+    if (state.skills) this.crafting.skills = { ...state.skills };
+    this.craftedCount = { ...(state.craftedCount ?? {}) };
+    this.gathered = { ...(state.gathered ?? {}) };
+    this.lastSavedDay = this.clock.day;
+    this.camera.snap(this.player.x * TILE_PX, this.player.y * TILE_PX);
   }
   nearFire() {
     if (!this.fireTile) return false;
@@ -172,6 +266,13 @@ export class Game {
     return true;
   }
   buildAt(kind, tx, ty) {
+    // The basecamp upgrade graph gates construction: a structure whose
+    // upgrade requirement is not built yet is refused with a readable
+    // reason. Already-owned upgrades never block a second copy.
+    if (UPGRADES[kind] && !this.upgrades.has(kind)) {
+      const gate = canUnlock(kind, this.upgrades);
+      if (!gate.ok) return { ok: false, reason: gate.reason };
+    }
     const place = canPlace(kind, tx, ty, this.world, this.structures);
     if (!place.ok) return place;
     const def = STRUCTURES[kind];
@@ -181,6 +282,12 @@ export class Game {
     for (const [item, n] of Object.entries(def.cost)) this.inv.remove(item, n);
     this.structures.push({ kind, x: tx, y: ty, load: 0, capacity: def.capacity, cracked: false, broken: false });
     if (kind === 'campfire') this.fireTile = { x: tx, y: ty };
+    if (UPGRADES[kind] && !this.upgrades.has(kind)) {
+      const res = unlock(kind, this.upgrades);
+      if (res.ok && res.provides.length) {
+        this.toast(`${UPGRADES[kind].name} terbuka: ${res.provides.map((p) => UPGRADES[p]?.name ?? p).join(', ')}`);
+      }
+    }
     this.score += 20;
     this.toast(`${def.name} dibangun +20`);
     this.sfx.craft();
@@ -207,6 +314,10 @@ export class Game {
     if (this.craftActivity && !this.craftActivity.done) return { ok: false, reason: 'sedang crafting' };
     const act = this.crafting.start(id, this.inv, { hasCampfire: this.fire.lit });
     if (!act.ok) return act;
+    // Crafting costs real energy from Vitals (energyPerCraft). The
+    // Crafting.staminaSpent counter is only a record; without this line
+    // the meter never moved.
+    this.vitals.spendEnergy(CONFIG.meters.energyPerCraft);
     this.craftActivity = act;
     return { ok: true };
   }
@@ -220,6 +331,14 @@ export class Game {
   sleep() {
     const phase = this.clock.phase();
     if (phase !== 'night' && phase !== 'dusk') return false;
+    // Sleeping must not count a night while a dweller is close enough
+    // to see the camp (night vision is 9 tiles): the threat has to be
+    // dealt with first, not slept through.
+    const threat = this.enemies.find((e) => Math.hypot(e.x - this.player.x, e.y - this.player.y) < 9);
+    if (threat) {
+      this.toast('Terlalu berbahaya untuk tidur — penghuni gelap mendekat');
+      return false;
+    }
     const nearBed = this.structures.some((s) => s.kind === 'bed'
       && Math.hypot(s.x - this.player.x, s.y - this.player.y) < 4);
     if (!this.nearFire() && !nearBed) {
@@ -394,17 +513,17 @@ export class Game {
     this.time += gdt;
     this.frames += 1;
     if (this.score > 0 && this.firstScoreAt === null) this.firstScoreAt = this.time;
-    // Autosave at each new day.
+    // Autosave at each new day — the full run state, not just day/hp/seed.
     if (this.clock.day !== this.lastSavedDay) {
       this.lastSavedDay = this.clock.day;
-      try {
-        if (typeof localStorage !== 'undefined') {
-          serializeSave(localStorage, { day: this.clock.day, hp: this.vitals.hp, seed: this.seed });
-        }
-      } catch { /* save is best-effort; the game stays playable */ }
+      this.saveNow();
     }
     // Win and death.
-    if (this.nightsSurvived >= CONFIG.win.nightsToSurvive) {
+    // Win needs BOTH halves of CONFIG.win: the nights survived and
+    // the contracts done (jobs.count() is the same count the win
+    // screen shows as X/12). Nights alone must not win.
+    if (this.nightsSurvived >= CONFIG.win.nightsToSurvive
+      && this.jobs.count() >= CONFIG.win.contractsToWin) {
       this.screen = 'win';
       return;
     }
@@ -423,9 +542,14 @@ export function startBrowserGame(canvas) {
   const shot = params.get('shot');
   if (shot) {
     applyShot(game, shot);
-    game.screen = 'playing';
+    // The `end` shot sets screen 'win' itself; keep it, don't force 'playing'.
+    if (game.screen !== 'win') game.screen = 'playing';
     game.frozen = true;
   }
+  // A previous run can be continued from the title screen (L).
+  try {
+    if (typeof localStorage !== 'undefined') game.hasSave = parseSave(localStorage).ok;
+  } catch { /* no save available; the game stays playable */ }
   // Click: UI buttons first, otherwise walk-and-gather.
   canvas.addEventListener('click', (ev) => {
     const rect = canvas.getBoundingClientRect();
@@ -447,6 +571,11 @@ export function startBrowserGame(canvas) {
   });
   window.addEventListener('keydown', (ev) => {
     if (ev.code === 'Enter' && game.screen === 'title') { input.clearEdges(); game.start(); }
+    if (ev.code === 'KeyL' && game.screen === 'title') {
+      const res = game.loadSave();
+      if (res.ok) { input.clearEdges(); game.screen = 'playing'; }
+      else game.toast('Tidak ada save untuk dilanjutkan');
+    }
     if (ev.code === 'KeyR' && (game.screen === 'dead' || game.screen === 'win')) { input.clearEdges(); game.retry(); }
     if (ev.code === 'KeyP' && game.screen === 'playing') game.screen = 'paused';
     else if (ev.code === 'KeyP' && game.screen === 'paused') game.screen = 'playing';
@@ -454,7 +583,7 @@ export function startBrowserGame(canvas) {
   window.__GAME_DIAGNOSTICS__ = {};
   window.__GAME_TEST_HOOKS__ = {
     seed: (s) => { game.seed = s; game.retry(); },
-    setState: (name) => { applyShot(game, name); game.screen = 'playing'; game.frozen = true; },
+    setState: (name) => { applyShot(game, name); if (game.screen !== 'win') game.screen = 'playing'; game.frozen = true; },
     game: () => game,
     setAccessibility: (patch) => {
       if (patch.shakeScale !== undefined) game.settings.setShake(patch.shakeScale);

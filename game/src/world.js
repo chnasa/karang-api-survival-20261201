@@ -199,12 +199,13 @@ function ensureReachable(world) {
     seen[i] = 1;
     stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
   }
+  // A node only counts as reachable when its own tile is on the
+  // spawn's flood-filled landmass. (The old check used isWalkable on
+  // the node tile, which is true for every non-water node, so a lone
+  // node stranded on a rim islet never got a replacement.)
+  const reachable = (n) => seen[n.y * w + n.x] === 1;
   for (const kind of ['tree', 'rock', 'berry']) {
-    const node = world.nodes.find((n) => n.kind === kind);
-    if (!node) continue;
-    const near = isWalkable(world, node.x, node.y)
-      || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => seen[(node.y + dy) * w + node.x + dx]);
-    if (near) continue;
+    if (world.nodes.some((n) => n.kind === kind && reachable(n))) continue;
     // Plant a replacement on the first reachable tile of a matching kind.
     const def = NODE_DEFS[kind];
     for (let y = 1; y < h - 1; y++) {
@@ -214,7 +215,9 @@ function ensureReachable(world) {
           break;
         }
       }
-      if (world.nodes.some((n) => n.kind === kind && seen[n.y * w + n.x])) break;
+      if (world.nodes.some((n) => n.kind === kind && reachable(n))) break;
     }
   }
 }
+
+export { ensureReachable };

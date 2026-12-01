@@ -49,8 +49,12 @@ export class Enemy {
     const night = !!ctx.night;
     const aggression = ctx.aggression ?? 1;
     this.attackCooldown = Math.max(0, this.attackCooldown - dt);
-    // Decide.
-    if (this.morale < 0 && aggression < 0.5) {
+    // Decide. A demoralised enemy flees when the pressure is low — in
+    // daylight aggression is 1.0, so the bar is 1.5: flee is reachable
+    // by day, never at dusk (1.6) or night (2.6). The old bar (0.5)
+    // sat below the lowest aggression the clock ever returns, so this
+    // state could never fire in a real game.
+    if (this.morale < 0 && aggression < 1.5) {
       this.state = 'flee';
     } else if (dist < this.vision(night) * (night ? aggression / 2 : 1) && dist > 0.01) {
       this.state = dist < 1.2 ? 'attack' : 'chase';

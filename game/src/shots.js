@@ -52,6 +52,10 @@ export function applyShot(game, name) {
   } else if (name === 'night') {
     // Night of day 2, the cover: the camp under attack by 3 dwellers,
     // campfire + torches burning, HP down, hunger low, a full pack.
+    // A closer camera (zoom 2.6) keeps the player readable against the
+    // fire glow instead of drowning them in darkness.
+    game.camera.zoom = 2.6;
+    game.camera.baseZoom = 2.6;
     game.clock.time = 150;
     game.clock.day = 2;
     game.nightsSurvived = 1;
@@ -113,6 +117,8 @@ export function applyShot(game, name) {
     game.fire.light();
     game.score = 1250;
     finishJobs(game, ['first-fire', 'first-meal', 'first-roof', 'first-torch', 'well', 'kitchen', 'fence', 'workshop', 'watchtower', 'garden', 'storehouse', 'survive-3-nights']);
+    // The win screen already exists (render.js) — show it explicitly.
+    game.screen = 'win';
   }
   game.camera.snap(p.x * 16, p.y * 16);
 }

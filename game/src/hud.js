@@ -4,6 +4,7 @@
 import { JOBS } from './jobs.js';
 import { STRUCTURES } from './gather.js';
 import { ITEMS } from './inventory.js';
+import { UPGRADES, canUnlock } from './basecamp.js';
 
 export function meterColor(value) {
   if (value > 60) return '#7ec850';
@@ -19,12 +20,14 @@ export function jobLines(board) {
   });
 }
 
-export function buildMenuItems(inv) {
+export function buildMenuItems(inv, upgrades = null) {
   return Object.entries(STRUCTURES).map(([id, def]) => ({
     id,
     name: def.name,
     cost: def.cost,
     affordable: Object.entries(def.cost).every(([item, n]) => inv.has(item, n)),
+    // Locked when the basecamp graph has not opened this upgrade yet.
+    locked: !!upgrades && !!UPGRADES[id] && !upgrades.has(id) && !canUnlock(id, upgrades).ok,
   }));
 }
 
