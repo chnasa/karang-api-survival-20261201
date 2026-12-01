@@ -50,6 +50,7 @@ function checkShots(dir) {
   if (!existsSync(dir)) return ['screenshots/ is missing'];
   const names = readdirSync(dir).filter((n) => !n.startsWith('.')).sort();
   if (names.length < 3) problems.push(`only ${names.length} screenshots (need 3-4)`);
+  if (names.length > caps.screenshots.max) problems.push(`${names.length} screenshots (need 3-4)`);
   for (const name of names) {
     const full = join(dir, name);
     const st = statSync(full);
